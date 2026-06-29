@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi Merger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-icon">🎬</div>
+      <div class="header-text">
+        <h1>Multi Merger</h1>
+        <p>Ghép video theo các thư mục con trùng tên</p>
+      </div>
+      <div id="ffmpeg-badge" class="badge badge-checking">
+        <span class="badge-dot"></span>
+        <span id="ffmpeg-status">Kiểm tra FFmpeg...</span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Settings Panel -->
+      <div class="card settings-card">
+        <h2 class="card-title">⚙️ Cài đặt</h2>
+
+        <div class="settings-row">
+          <!-- Merger Mode -->
+          <div class="setting-group setting-group-wide">
+            <label class="setting-label">Chế độ ghép</label>
+            <div class="mode-selector">
+              <button class="mode-btn" data-mode="single" onclick="setMergerMode('single')">Single Merger</button>
+              <button class="mode-btn active" data-mode="multi" onclick="setMergerMode('multi')">Multi Merger</button>
+            </div>
+          </div>
+
+          <!-- Number of Folders -->
+          <div class="setting-group">
+            <label class="setting-label">Số lượng thư mục</label>
+            <div class="folder-count-selector">
+              <button class="count-btn active" data-count="2" onclick="setFolderCount(2)">2</button>
+              <button class="count-btn" data-count="3" onclick="setFolderCount(3)">3</button>
+              <button class="count-btn" data-count="4" onclick="setFolderCount(4)">4</button>
+            </div>
+          </div>
+
+          <!-- Number of Outputs -->
+          <div class="setting-group">
+            <label class="setting-label">Số video xuất ra</label>
+            <div class="num-input-wrapper">
+              <button class="num-btn" onclick="adjustOutput(-1)">−</button>
+              <input type="number" id="num-outputs" value="1" min="1" max="100" class="num-input" />
+              <button class="num-btn" onclick="adjustOutput(1)">+</button>
+            </div>
+          </div>
+
+          <!-- Output Name -->
+          <div class="setting-group setting-group-wide">
+            <label class="setting-label">Tên file xuất ra</label>
+            <input type="text" id="output-name" value="Tự động theo tên thư mục con" class="text-input" disabled />
+          </div>
+
+          <div class="transition-row">
+            <!-- Thumbnail Option -->
+            <div class="setting-group">
+              <label class="setting-label">Thumbnail</label>
+              <label class="toggle-switch">
+                <input type="checkbox" id="use-thumbnail" checked />
+                <span class="toggle-slider"></span>
+                <span class="toggle-text" title="Lấy 0.1s đầu của video từ thư mục cuối làm ảnh bìa">Dùng video cuối làm ảnh bìa</span>
+              </label>
+            </div>
+
+            <!-- Fade Transition Option -->
+            <div class="setting-group">
+              <label class="setting-label">Chuyển cảnh</label>
+              <label class="toggle-switch">
+                <input type="checkbox" id="use-fade" onchange="onFadeToggle()" />
+                <span class="toggle-slider"></span>
+                <span class="toggle-text" title="Thêm hiệu ứng mờ dần khi chuyển cảnh (Fade In/Out)">Bật chuyển cảnh Fade</span>
+              </label>
+            </div>
+
+            <!-- Fade Settings (shown when fade is on) -->
+            <div class="setting-group hidden" id="fade-settings">
+              <div class="fade-options-row">
+                <div class="fade-option-group">
+                  <label class="setting-label">Kiểu chuyển cảnh</label>
+                  <select id="fade-type" class="fade-select">
+                    <option value="fade">🌫️ Fade (Mờ cơ bản)</option>
+                    <option value="fadeblack">⬛ Fade qua đen</option>
+                    <option value="dissolve">✨ Dissolve (Tan chảy)</option>
+                    <option value="smoothleft">⬅️ Trượt mờ trái</option>
+                    <option value="smoothright">➡️ Trượt mờ phải</option>
+                    <option value="circleopen">⭕ Mở tròn</option>
+                    <option value="circleclose">🔘 Đóng tròn</option>
+                    <option value="pixelize">🔲 Pixelize</option>
+                    <option value="wipeleft">↔️ Wipe trái</option>
+                    <option value="fadewhite">⬜ Fade qua trắng</option>
+                  </select>
+                </div>
+                <div class="fade-option-group">
+                  <label class="setting-label">Thời gian chuyển (giây)</label>
+                  <div class="num-input-wrapper">
+                    <button class="num-btn" onclick="adjustFadeDuration(-0.5)">−</button>
+                    <input type="number" id="fade-duration" value="1.0" min="0.5" max="5.0" step="0.5" class="num-input" />
+                    <button class="num-btn" onclick="adjustFadeDuration(0.5)">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Output Folder Row -->
+        <div class="output-folder-row">
+          <label class="setting-label">📂 Thư mục xuất video</label>
+          <div class="output-folder-input-row">
+            <input
+              type="text"
+              id="output-folder-path"
+              placeholder="Mặc định: thư mục output/ cùng cấp với app"
+              class="text-input"
+              onblur="setOutputFolderFromInput()"
+            />
+            <button class="browse-output-btn" onclick="browseOutputFolder()">📂 Chọn</button>
+            <button class="open-folder-btn-sm" onclick="openOutput()" title="Mở thư mục xuất">↗ Mở</button>
+          </div>
+          <div id="output-folder-status" class="output-folder-status"></div>
+        </div>
+      </div>
+
+      <!-- Folder Selection -->
+      <div class="card folders-card">
+        <h2 class="card-title" id="folder-section-title">Chọn thư mục cha</h2>
+        <div id="folders-container" class="folders-grid">
+          <!-- Folder items injected by JS -->
+        </div>
+      </div>
+
+      <!-- Merge Button -->
+      <div class="merge-section">
+        <button id="merge-btn" class="merge-btn" onclick="startMerge()">
+          <span class="merge-btn-icon">⚡</span>
+          <span class="merge-btn-text">Bắt đầu Ghép Video</span>
+        </button>
+      </div>
+
+      <!-- Progress -->
+      <div id="progress-section" class="card progress-card hidden">
+        <div class="progress-header">
+          <h2 class="card-title">⏳ Đang xử lý</h2>
+          <button id="stop-btn" class="stop-btn" onclick="stopMerge()">Stop</button>
+        </div>
+        <div class="progress-bar-wrapper">
+          <div class="progress-bar">
+            <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="progress-pct">0%</span>
+        </div>
+        <p id="progress-message" class="progress-message">Đang khởi động...</p>
+      </div>
+
+      <!-- Results -->
+      <div id="results-section" class="card results-card hidden">
+        <div class="results-header">
+          <h2 class="card-title">✅ Kết quả</h2>
+          <button class="open-folder-btn" onclick="openOutput()">
+            📂 Mở thư mục xuất
+          </button>
+        </div>
+        <div id="output-path-info" class="output-path"></div>
+        <div id="results-list" class="results-list"></div>
+        <div id="errors-list" class="errors-list hidden"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
